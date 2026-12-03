@@ -70,9 +70,7 @@ Optional: `streamlit run app.py` opens the care console on your own machine. Not
 
 **A-1. The three audit findings that would distort a churn model most** (`outputs/audit_report.csv`)
 
-- **Duplicate subscribers.** There are **30 exact duplicate rows** and **20 stale key duplicates**. Left in, they count the same subscriber twice, and the same person can land in both the training and the test split, which inflates the test score. The stale copies also carry an older charge (INR 50 higher), so a model would learn from wrong prices.
-- **Missing and impossible tenure and charges.** Tenure has **90 missing** values and **6 out of range** (999, 480, −4 months). Charges have **60 missing** and **8 not positive**. Tenure and charges are two of the strongest churn signals (`lr_coefficients.csv`: −0.43 and +0.90). A 999-month tenure would dominate a standardised feature, and dropping these rows would silently remove about 7% of subscribers.
-- **Contract has 13 distinct raw spellings instead of 3.** Contract is the strongest structural driver of churn (one-year −0.43 and two-year −0.56 against month-to-month). One-hot encoding the raw text would split one category across up to five columns and weaken each of them. The 90 `billing_total_mismatch` rows matter less for the model, because totals are not a feature, but they are flagged and never altered.
+**Duplicates:** the **30 exact duplicate rows** and **20 stale key duplicates** would count the same subscriber twice, let one person sit in both the training and the test split, and keep stale charges that are INR 50 too high. **Missing and impossible values:** tenure has **90 missing** and **6 out-of-range** values (999, 480, −4 months) and charges have **60 missing** and **8 not positive**, on two of the strongest churn signals (`lr_coefficients.csv`: −0.43 and +0.90). Left in, a 999-month tenure would dominate a standardised feature, and dropping those rows instead would silently lose subscribers. **Inconsistent labels:** contract has **13 raw spellings instead of 3**, so one-hot encoding would scatter the strongest structural churn driver (one-year −0.43, two-year −0.56) across many weak columns. The 90 `billing_total_mismatch` rows matter less, because totals are not a model feature, so they are flagged and never altered.
 
 **A-2. Trade-off: how to impute `monthly_charges_inr`** (`outputs/imputation_experiment.csv`)
 
@@ -97,11 +95,11 @@ From q05 (`sql_q05_set_operations.csv`): **UNION ALL gives 1,501** and **UNION g
 
 **B-2. What each failed insert prevented** (`outputs/constraint_tests.csv`)
 
-- **fk_unknown_plan** (`FOREIGN KEY constraint failed`): stopped a subscriber on the non-existent plan P99. Without it, the INNER JOIN to `plans` would silently drop them from every plan report and from the feature table.
-- **pk_duplicate** (`UNIQUE constraint failed: subscribers.subscriber_id`): stopped a second S0001. Without it, every join on `subscriber_id` would double that subscriber's tickets and usage, and their churn would be counted twice.
-- **unique_phone** (`UNIQUE constraint failed: subscribers.phone`): stopped two accounts sharing one phone number. Without it, retention calls and OTP or porting SMS could reach the wrong customer.
-- **not_null_name** (`NOT NULL constraint failed: subscribers.name`): stopped an anonymous account. Without it, agents would be calling and the console greeting a blank name, and the record could not be verified.
-- **fk_unknown_subscriber** (`FOREIGN KEY constraint failed`): stopped a ticket for S9999. Without it, orphan tickets would inflate ticket counts and resolution statistics for nobody, which is exactly the 14 orphans Part A had to reject.
+- **fk_unknown_plan** (`FOREIGN KEY constraint failed`): blocked a subscriber on the non-existent plan P99, who would otherwise vanish from every plan report and from the feature table through the INNER JOIN.
+- **pk_duplicate** (`UNIQUE constraint failed: subscribers.subscriber_id`): blocked a second S0001, which would double that subscriber's tickets, usage and churn in every join.
+- **unique_phone** (`UNIQUE constraint failed: subscribers.phone`): blocked two accounts on one number, which would send retention calls and OTP or porting SMS to the wrong customer.
+- **not_null_name** (`NOT NULL constraint failed: subscribers.name`): blocked a nameless account that agents could neither verify nor address.
+- **fk_unknown_subscriber** (`FOREIGN KEY constraint failed`): blocked a ticket for S9999, an orphan that would inflate ticket counts and resolution statistics (Part A had to reject 14 such orphans).
 
 ## Part C: Statistical evidence
 
